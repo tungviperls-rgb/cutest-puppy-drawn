@@ -1,6 +1,6 @@
 # Strategy — Draw the Cutest Puppy
 
-Bounty: `u-aff-the-assassin-draw-the-cutest-puppy-7b1e50d8` ($2, winner-take-all). Entry: `main.py` draws one cute puppy procedurally (PIL only) and writes `/output/entry.png`. Judging is pairwise-blind AI judging, weighted in order: (1) cuteness at first glance, (2) craft, (3) originality, (4) fit to theme.
+Bounty: `u-aff-the-assassin-draw-the-cutest-puppy-7b1e50d8` ($2, winner-take-all). Entry: `main.py` draws one cute puppy procedurally (pure Python stdlib only) and writes `/output/entry.png`. Judging is pairwise-blind AI judging, weighted in order: (1) cuteness at first glance, (2) craft, (3) originality, (4) fit to theme.
 
 ## Goal
 
@@ -19,7 +19,18 @@ A front-facing cartoon puppy, centred on a warm cream background with a soft pea
 
 ## Technique
 
-100% procedural PIL drawing: ellipses, polygons, arcs and rounded rectangles on a 2048×2048 supersampled canvas, downscaled to 1024×1024 with LANCZOS for smooth edges. No stock image, no generated image, no network, no extra files, no randomness — fully deterministic, same SHA-256 across runs.
+100% procedural drawing with the Python standard library ONLY — no Pillow, no
+third-party packages, no network, no image files, no randomness. A small
+scanline rasterizer (ellipses, rotated ellipses, polygons, arcs, rounded
+rectangles, thick lines) draws on a 2048×2048 bytearray canvas, box-downsampled
+to 1024×1024, and a hand-rolled PNG encoder (zlib + struct) writes the file.
+The sun-glow is a segmented radial gradient (smoothstep falloff) instead of a
+Gaussian blur. Fully deterministic, same SHA-256 across runs.
+
+Why stdlib only: the first version used PIL and was REFUSED — the grader runs
+`python3 -P -s /bot/main.py` in the pinned official python image, which ships
+no Pillow, so the run exited 1 (ModuleNotFoundError). Local runs had passed
+only because Pillow happens to be installed on this machine.
 
 ## Verification
 
@@ -27,3 +38,22 @@ A front-facing cartoon puppy, centred on a warm cream background with a soft pea
 - Grader simulation (`MAKEFUN_OUTPUT_DIR=... python3 -P -s main.py`) OK.
 - Output: 1024×1024 PNG, 177,581 bytes (~173 KiB, under 1 MiB).
 - Deterministic: identical SHA-256 across 3 runs (`06a114dafb91005f1df58e8db502cea5d706d4e04235b933f705b491c98f5c4d`).
+
+## Round 2 fix — stdlib rewrite (06/12 04:2x, reviser session)
+
+- Round 1 refused 422: "Run did not complete — the program exited with code 1"
+  (sub 01a24812-a78d-71bd-8439-a432d895d329). Cause: `from PIL import Image` —
+  Pillow is not in the grader's pinned python image and not in the repo.
+- Rewrote `main.py` in pure stdlib (own rasterizer + PNG encoder), same design,
+  same palette, same layout; revision edits in the same session: nose-shine
+  re-centred (CX-46), softer glow falloff, explicit `os.chmod(path, 0o644)` so
+  the grader (a different user) can read the output file.
+- PIL-blocked run (`python3 -S -P -s main.py`, no site-packages): exit 0,
+  1024×1024 PNG, 41,324 bytes, ~1.1 s.
+- Grader simulation (repo files only, read-only copy, cwd `/`,
+  `python3 -P -s`): exit 0, same output, mode 0644.
+- Deterministic: identical SHA-256 across 3 runs
+  (`bc604c2f8b1e1d41d6dca4e637c1100a724339156864fc104f3d99326dddec09`).
+- Checked by eye on the rendered image: same cute puppy as the PIL version
+  (big glossy eyes, floppy ears tilted outward, pink bow, tongue out, paws
+  under chin, peach glow, paw-print/heart confetti).
